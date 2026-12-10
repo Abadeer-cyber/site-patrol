@@ -1,6 +1,6 @@
 const scope = self.registration.scope;
 const prefix = 'site-patrol:' + scope + ':';
-const cacheName = prefix + '0.2.0';
+const cacheName = prefix + '0.3.0';
 const shell = new URL('index.html', scope).href;
 const assets = ['index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png']
   .map(path => new URL(path, scope).href);
