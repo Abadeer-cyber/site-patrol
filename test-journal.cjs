@@ -59,3 +59,22 @@ assert.throws(()=>P.applyJournal(fresh,[other]),/別の/);
 assert.throws(()=>P.applyJournal(fresh,[parse(events),parse([events[0],events[4]])]),/分岐/);
 assert.equal(fresh.journal.length,0);
 console.log('PASS rejects duplicate, pause violations, clock rollback, overflow, other session and fork without partial import');
+
+// A v2 state line is a hint for Shortcuts. The importer checks it against the
+// entire log, including the last stamp even when that stamp was undone.
+const quick = create();
+const quickHeader = P.journalTemplate(quick,true);
+assert.match(quickHeader,/^SITE-PATROL\/JOURNAL\/2\n/);
+assert.match(quickHeader,/\nSTATE 0 0 -$/);
+const snapshot = (lines,state) => P.parseJournal([
+  quickHeader.replace(/\nSTATE 0 0 -$/,''),
+  ...lines,state,
+].join('\n'));
+assert.equal(P.applyJournal(quick,[P.parseJournal(quickHeader)]),0);
+assert.throws(()=>snapshot(events.slice(0,4),'STATE 0 0 -'),/一致しません/);
+assert.throws(()=>snapshot(events.slice(0,2),'STATE 1 0 2026-01-01T23:59:59.000+09:00'),/一致しません/);
+assert.throws(()=>snapshot(events,'STATE 1 0 2026-01-02T00:02:00.000+09:00'),/一致しません/);
+assert.equal(P.applyJournal(quick,[parse(events.slice(0,4))]),4);
+assert.equal(P.applyJournal(quick,[snapshot(events,'STATE 2 0 2026-01-02T00:02:00.000+09:00')]),2);
+assert.equal(P.output(quick),'0:01\n0:02');
+console.log('PASS compact state v2, forged states, and v1/v2 continuation');

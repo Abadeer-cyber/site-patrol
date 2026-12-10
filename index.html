@@ -21,7 +21,7 @@
 }
 </style>
 </head><body>
-<header><strong>SITE PATROL</strong><small>サイトパトロール　Ver.0.3.0 ／ 巡回打刻</small></header>
+<header><strong>SITE PATROL</strong><small>サイトパトロール　Ver.0.3.1 ／ 巡回打刻</small></header>
 <main>
 <div id="notice" class="notice" hidden></div><div id="announcement" class="sr-only" role="status" aria-atomic="true"></div>
 <p class="muted" id="offlineStatus">オフライン準備を確認中です。</p>
@@ -51,7 +51,7 @@
 <div class="center"><small>次の未処理地点</small><div class="next" id="dockPoint"></div></div>
 <button id="stamp" class="primary big" aria-describedby="dockPoint">打刻する</button>
 <p id="stampFeedback" aria-hidden="true" hidden></p>
-</div><p id="finalStamp" hidden></p><div id="shortcutPanel" hidden><p class="notice" id="legacyInstructions">本体ボタンで打刻する場合：開始ファイルを「このiPhone内」に保存し、ショートカットで更新します。巡回後または進捗確認時に、更新した同じファイルを取り込んでください。</p><p class="notice" id="journalInstructions" hidden>開始ファイルをこの巡回専用のローカルフォルダに保存します。打刻・中断・再開・取消はショートカットで行い、更新ファイルをアプリに取り込みます。</p><div class="row"><button id="template">開始ファイルを出力</button><button id="importShortcut">打刻ファイルを取り込む</button></div><input type="file" id="journalFiles" accept=".txt,text/plain" multiple hidden><input type="file" id="shortcutFile" accept=".txt,text/plain" hidden><button id="manualSwitch" class="full" style="margin-top:8px">取り込み済み記録を保持して手動打刻へ切替</button></div>
+</div><p id="finalStamp" hidden></p><div id="shortcutPanel" hidden><p class="notice" id="legacyInstructions">本体ボタンで打刻する場合：開始ファイルを「このiPhone内」に保存し、ショートカットで更新します。巡回後または進捗確認時に、更新した同じファイルを取り込んでください。</p><p class="notice" id="journalInstructions" hidden>固定のローカルフォルダに開始ファイル active.txt を保存します。前の巡回を取り込んでから開始ファイルを切り替えてください。記録ファイルは巡回ごとに異なる名前で残ります。</p><div class="row"><button id="template">開始ファイルを出力</button><button id="legacyJournalTemplate" hidden>旧操作履歴形式で出力</button><button id="importShortcut">打刻ファイルを取り込む</button></div><input type="file" id="journalFiles" accept=".txt,text/plain" multiple hidden><input type="file" id="shortcutFile" accept=".txt,text/plain" hidden><button id="manualSwitch" class="full" style="margin-top:8px">取り込み済み記録を保持して手動打刻へ切替</button></div>
 <div class="row" style="margin-top:8px"><button id="undo">直前打刻取消</button><button id="pause">中断</button><button id="finish" class="primary">巡回完了</button></div><div class="row" style="margin-top:8px"><button id="abandon" class="danger">未完了のまま終了</button><button id="newSession">新しい巡回</button></div><p class="muted" id="details" style="margin-top:10px"></p><p id="timeWarning" class="notice warn" hidden></p></section>
 <section id="pointSection" hidden><div class="row spread"><h2>地点一覧・修正</h2><small>地点を選んで編集（ファイル打刻は完了後、または手動切替後）</small></div><div class="grid" id="points"></div><div id="editor" hidden><h3 style="margin-top:14px" id="editTitle"></h3><p class="muted" id="editOriginal"></p><label for="editDate">打刻日時（日本時間）</label><input id="editDate" type="datetime-local" step="60"><label for="editReason">修正・未打刻の理由（必須）</label><input id="editReason" maxlength="200" placeholder="例：打刻忘れ、誤操作"><div class="row" style="margin-top:8px"><button id="editSave" class="primary">時刻保存</button><button id="skip">スキップ</button><button id="clearPoint">打刻取消</button></div><button class="full" id="closeEdit" style="margin-top:8px">閉じる</button></div></section>
 <section id="exportSection" hidden><h2>報告用出力</h2><p class="muted">地点順・時刻のみ・縦1列。例：5:00（先頭ゼロなし）</p><textarea id="output" class="output" readonly aria-label="報告用時刻" placeholder="全地点の打刻が揃うと出力できます。"></textarea><div class="row"><button id="copy" class="primary">時刻のみ一括コピー</button><button id="mail">試験メールを作成</button></div><p class="muted">試験メールには固定の架空データのみを使います。送信せずに閉じてください。</p><p class="muted" id="exportStatus" style="margin-top:8px"></p></section>
@@ -121,21 +121,36 @@ function template(s){assert(s.method==='shortcut','ショートカット巡回�
 function parseTemplate(text){assert(typeof text==='string'&&text.length<=150000,'ファイルが大きすぎます。');let a=text.replace(/^\uFEFF/,'').replace(/\r\n/g,'\n').replace(/\r/g,'\n').split('\n');while(a.at(-1)==='')a.pop();assert(a.length>=6&&a[0]===MAGIC,'記録ファイル形式が違います。');let [_,sid,date,route,points,started,...times]=a;assert(/^[a-zA-Z0-9-]{8,100}$/.test(sid)&&validDate(date)&&['A','B','C'].includes(route),'ヘッダーが不正です。');assert(/^\d{1,3}(,\d{1,3})*$/.test(points),'地点一覧が不正です。');let p=points.split(',').map(Number);assert(pointsOk(p),'地点番号が不正です。');if(route!=='C')assert(sequential(p),'固定ルートが不正です。');let st=parseISO(started);assert(times.length<=p.length,'打刻数が地点数を超えています。');let ts=times.map(parseISO);for(let i=0;i<ts.length;i++){assert(Date.parse(ts[i])>=Date.parse(st),'開始前の打刻があります。');if(i)assert(Date.parse(ts[i])-Date.parse(ts[i-1])>=2000,'順序逆転または2秒未満の連続打刻があります。')}return {sid,date,route,points:p,started:st,times:ts}}
 function applyImport(s,data){assert(s.method==='shortcut'&&['active','paused'].includes(s.status),'取り込み可能なショートカット巡回がありません。');assert(s.id===data.sid&&s.workdate===data.date&&s.route===data.route&&JSON.stringify(s.points)===JSON.stringify(data.points)&&s.startedAt===data.started,'別の巡回ファイルです。');assert(data.times.length>=s.imported.length&&s.imported.every((t,i)=>t===data.times[i]),'過去の記録と一致しないため取り込めません。');let n=data.times.length-s.imported.length;for(let i=s.imported.length;i<data.times.length;i++){let t=data.times[i];let r={original:t,effective:t,skipped:false};s.records[i]=r;log(s,'import',s.points[i],null,r)}s.imported=data.times.slice();return n}
 const JOURNAL='SITE-PATROL/JOURNAL/1';
+const QUICK_JOURNAL='SITE-PATROL/JOURNAL/2';
 const journalActions={S:'stamp',P:'pause',R:'resume',U:'undo'};
-function journalTemplate(s){
+function journalTemplate(s,quick=false){
  assert(s.method==='journal','操作履歴で打刻する巡回ではありません。');
- return [JOURNAL,s.id,s.workdate,s.route,s.points.join(','),s.startedAt].join('\n');
+ const header=[quick?QUICK_JOURNAL:JOURNAL,s.id,s.workdate,s.route,s.points.join(','),s.startedAt];
+ if(quick)header.push('STATE 0 0 -');
+ return header.join('\n');
 }
 function parseJournal(input){
- assert(typeof input==='string'&&input.length<=500000,'操作履歴ファイルが大きすぎます。');
+ assert(typeof input==='string'&&input.length<=500128,'操作履歴ファイルが大きすぎます。');
  const lines=input.replace(/^\uFEFF/,'').replace(/\r\n?/g,'\n').trimEnd().split('\n');
- assert(lines.length>=6&&lines.length<=10006&&lines[0]===JOURNAL,'操作履歴の形式が不正です。');
+ const quick=lines[0]===QUICK_JOURNAL;
+ assert(lines.length>=6+Number(quick)&&lines.length<=10006+Number(quick)&&(quick||lines[0]===JOURNAL),'操作履歴の形式が不正です。');
+ const summary=quick?lines.pop():null;
  const header=parseTemplate([MAGIC,...lines.slice(1,6)].join('\n'));
  const events=lines.slice(6).map(line=>{
   const match=/^([SPRU]) (\S+)$/.exec(line);
   assert(match,'操作履歴の行が不正です。');
   return {kind:match[1],time:parseISO(match[2])};
  });
+ if(quick){
+  const match=/^STATE (0|[1-9]\d{0,2}) ([01]) (\S+)$/.exec(summary);
+  assert(match,'操作履歴の状態行が不正です。');
+  const [, count, paused, stamp]=match;
+  const result=replayJournal({points:header.points,startedAt:header.started},events);
+  const last=events.findLast(event=>event.kind==='S');
+  assert(Number(count)===result.records.filter(Boolean).length&&
+   (paused==='1')===(result.status==='paused')&&
+   (stamp==='-'?null:parseISO(stamp))===(last?.time??null),'操作履歴と状態行が一致しません。');
+ }
  return {...header,events};
 }
 function replayJournal(s,events){
@@ -247,7 +262,7 @@ function renderSetup(){
  }
  document.querySelectorAll('[data-route]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.route===route)));setHidden('customBox',route!=='C');let ok=false;try{let p=SP.routePoints(route,$('custom').value,state.routes);text('planCount',p.length+' 地点');ok=true}catch(e){text('planCount',e.message)}$('start').disabled=!ok||!storageOK||!!state.activeId;let old=$('presets').value;$('presets').replaceChildren(new Option('保存済みルートを選択',''));state.presets.forEach((p,i)=>$('presets').add(new Option(p.name,String(i))));if([...$('presets').options].some(o=>o.value===old))$('presets').value=old}
 function render(){setHidden('finalStamp',true);setHidden('stampFeedback',true);renderSetup();let s=sess();setHidden('setup',!!s);['session','pointSection','exportSection'].forEach(x=>setHidden(x,!s));$('history').replaceChildren();for(const h of [...state.sessions].reverse()){let b=document.createElement('button');b.textContent=h.workdate+'　'+SP.routeName(h.route)+'　'+SP.count(h)+'/'+h.points.length+'　'+({active:'巡回中',paused:'中断',completed:'完了',abandoned:'未完了終了'}[h.status]);b.addEventListener('click',()=>{selected=h.id;editIndex=null;render()});$('history').append(b)}if(!state.sessions.length){let p=document.createElement('p');p.className='muted';p.textContent='まだ巡回記録がありません。';$('history').append(p)}$('audit').replaceChildren();updateStampButton();if(!s){setHidden('editor',true);return}
-let pending=['active','paused'].includes(s.status),active=s.status==='active',manual=s.method==='manual',n=SP.count(s),i=SP.next(s),total=s.points.length;const st=({active:'巡回中',paused:'中断中',completed:'巡回完了',abandoned:'未完了終了'}[s.status]);text('sessionTitle',st+' ／ '+SP.routeName(s.route));const journal=s.method==='journal';text('sessionMode',manual?'手動打刻':journal?'アクションボタン':'ファイル連携');setHidden('journalInstructions',!journal);setHidden('legacyInstructions',journal);text('sessionMeta','勤務日：'+s.workdate+'　開始：'+SP.jstLocal(s.startedAt).replace('T',' '));text('progressText',n+' / '+total);text('percent',(n/total*100).toFixed(1)+'%');$('progress').value=n/total*100;text('nextPoint',i<0?(SP.complete(s)?'完了':'要確認'):point(s.points[i]));text('dockPoint',$('nextPoint').textContent);setHidden('shortcutPanel',manual||!pending);$('template').disabled=!pending||!storageOK||(s.imported.length>0||!!s.journal?.length);$('importShortcut').disabled=!pending||!storageOK;$('manualSwitch').disabled=!pending||!storageOK;
+let pending=['active','paused'].includes(s.status),active=s.status==='active',manual=s.method==='manual',n=SP.count(s),i=SP.next(s),total=s.points.length;const st=({active:'巡回中',paused:'中断中',completed:'巡回完了',abandoned:'未完了終了'}[s.status]);text('sessionTitle',st+' ／ '+SP.routeName(s.route));const journal=s.method==='journal';text('sessionMode',manual?'手動打刻':journal?'アクションボタン':'ファイル連携');setHidden('journalInstructions',!journal);setHidden('legacyInstructions',journal);setHidden('legacyJournalTemplate',!journal);text('sessionMeta','勤務日：'+s.workdate+'　開始：'+SP.jstLocal(s.startedAt).replace('T',' '));text('progressText',n+' / '+total);text('percent',(n/total*100).toFixed(1)+'%');$('progress').value=n/total*100;text('nextPoint',i<0?(SP.complete(s)?'完了':'要確認'):point(s.points[i]));text('dockPoint',$('nextPoint').textContent);setHidden('shortcutPanel',manual||!pending);$('template').disabled=!pending||!storageOK||(s.imported.length>0||!!s.journal?.length);$('legacyJournalTemplate').disabled=$('template').disabled;$('importShortcut').disabled=!pending||!storageOK;$('manualSwitch').disabled=!pending||!storageOK;
 $('undo').disabled=!manual||!active||!storageOK||!s.records.some(r=>r?.original);setHidden('undo',!manual||!pending);setHidden('pause',!pending||journal);text('pause',s.status==='paused'?'再開':'中断');$('pause').disabled=!storageOK;setHidden('finish',!pending);$('finish').disabled=!SP.complete(s)||!storageOK;setHidden('abandon',!pending);setHidden('newSession',pending);$('newSession').disabled=false;text('newSession',state.activeId?'進行中の巡回へ戻る':'新しい巡回');let times=s.records.filter(r=>r?.effective).map(r=>Date.parse(r.effective));let mins=times.length>=2?Math.floor((Math.max(...times)-Math.min(...times))/60000):0;text('details','打刻済み '+n+'／未打刻 '+(total-n)+'（スキップ '+s.records.filter(r=>r?.skipped).length+'）　打刻間隔 '+mins+'分');let w=SP.warning(s);text('timeWarning',w);setHidden('timeWarning',!w);
 $('points').replaceChildren();s.points.forEach((p,j)=>{let r=s.records[j],b=document.createElement('button');b.className='point'+(r?.effective?' done':r?.skipped?' skip':'')+(j===i?' nextpoint':'');b.setAttribute('aria-pressed',String(j===editIndex));let a=document.createElement('div');a.textContent='地点 '+point(p);let v=document.createElement('span');v.textContent=r?.effective?'✓ '+SP.jstTime(r.effective):r?.skipped?'保留':'--:--';b.append(a,v);b.addEventListener('click',()=>openEdit(j));$('points').append(b)});if(editIndex!==null&&editIndex<s.points.length){setHidden('editor',false);let r=s.records[editIndex];text('editTitle','地点 '+point(s.points[editIndex]));text('editOriginal','最初の実打刻：'+(r?.original?SP.jstLocal(r.original).replace('T',' '):'なし'));let editable=(manual||s.status==='completed')&&s.status!=='abandoned'&&storageOK;$('editSave').disabled=!editable;$('skip').disabled=!editable||!pending;$('clearPoint').disabled=!editable||!pending;$('editDate').disabled=!editable;$('editReason').disabled=!editable}else setHidden('editor',true);
 let out=SP.complete(s)&&s.status==='completed'?SP.output(s):'';$('output').value=out;$('copy').disabled=!out;text('exportStatus',out?s.points.length+' 行。地点番号・日付・見出しは含みません。':pending?'全地点打刻後、「巡回完了」を押すと出力できます。':'未完了記録は報告用出力できません。');for(const e of [...s.audit].reverse()){let p=document.createElement('p');p.className='historyline';let label=({stamp:'打刻',edit:'修正',clear:'取消',skip:'スキップ',import:'取込',pause:'中断',resume:'再開',finish:'完了',abandon:'未完了終了',switch:'手動切替'})[e.action]||e.action;let before=e.before?.effective?SP.jstTime(e.before.effective):'—',after=e.after?.effective?SP.jstTime(e.after.effective):'—';p.textContent=SP.jstLocal(e.at).replace('T',' ')+' '+label+(e.point!==null?' 地点'+point(e.point)+' '+before+' → '+after:'')+(e.reason?' ／ '+e.reason:'');$('audit').append(p)}}
@@ -271,8 +286,22 @@ $('stamp').onclick=()=>{
  }
 };$('undo').onclick=()=>{if(confirm('直前の有効な実打刻を取り消しますか？'))mutate((d,s)=>SP.undo(s),'直前の打刻を取り消しました。')};$('pause').onclick=()=>mutate((d,s)=>{s.status=s.status==='paused'?'active':'paused';SP.log(s,s.status==='paused'?'pause':'resume')},'巡回状態を更新しました。ショートカットは独立しているため、ファイル連携中は本体ボタンの操作も中止してください。');$('finish').onclick=()=>{let w=SP.warning(sess());if(w&&!confirm(w+'\n確認して完了しますか？'))return;mutate((d,s)=>{SP.finish(s);d.activeId=null},'巡回完了。報告用の時刻を出力できます。')};$('abandon').onclick=()=>{if(confirm('未完了のまま終了しますか？記録は履歴に残ります。'))mutate((d,s)=>{s.status='abandoned';s.finishedAt=SP.now();d.activeId=null;SP.log(s,'abandon')},'未完了記録として保存しました。')};$('newSession').onclick=()=>{selected=state.activeId||null;editIndex=null;const d=SP.suggested(SP.now(),state.routes);route=d.route;$('workdate').value=d.date;render();window.scrollTo(0,0)};
 $('editSave').onclick=()=>{let t=$('editDate').value,r=$('editReason').value;if(mutate((d,s)=>SP.change(s,editIndex,SP.localToISO(t),r),'修正を保存しました。')){$('editReason').value=''}};$('skip').onclick=()=>{if(mutate((d,s)=>SP.change(s,editIndex,null,$('editReason').value,'skip'),'未打刻として保留しました。'))$('editReason').value=''};$('clearPoint').onclick=()=>{if(confirm('この地点を未打刻に戻しますか？')&&mutate((d,s)=>SP.change(s,editIndex,null,$('editReason').value,'clear'),'打刻を取り消しました。'))$('editReason').value=''};$('closeEdit').onclick=()=>{editIndex=null;render()};
-$('template').onclick=()=>{try{let s=sess();if(s.imported.length||s.journal?.length||!confirm('新規巡回の開始ファイルです。まだ打刻していない場合だけ保存してください。既存の未取り込み記録は上書きしないでください。')){message('開始ファイルの出力を中止しました。','warn');return}const journal=s.method==='journal';
-download(journal?'000000.txt':'site-patrol-active.txt',journal?SP.journalTemplate(s):SP.template(s),'text/plain;charset=utf-8');message('開始ファイルを出力しました。「このiPhone内」の指定フォルダに保存してください。')}catch(e){message(e.message,'error')}};
+function exportStarter(legacyJournal=false){
+ try{
+  const s=sess();
+  if(s.imported.length||s.journal?.length||!confirm('この巡回の開始ファイルです。前回の巡回を取り込んでから切り替えてください。記録ファイルは置き換えないでください。')){
+   message('開始ファイルの出力を中止しました。','warn');
+   return;
+  }
+  const journal=s.method==='journal';
+  const name=journal?(legacyJournal?'000000.txt':'active.txt'):'site-patrol-active.txt';
+  const content=journal?SP.journalTemplate(s,!legacyJournal):SP.template(s);
+  download(name,content,'text/plain;charset=utf-8');
+  message('開始ファイルを出力しました。「このiPhone内」の指定フォルダに保存してください。');
+ }catch(e){message(e.message,'error')}
+}
+$('template').onclick=()=>exportStarter();
+$('legacyJournalTemplate').onclick=()=>exportStarter(true);
 $('importShortcut').onclick=()=>$((sess().method==='journal')?'journalFiles':'shortcutFile').click();
 $('journalFiles').onchange=async e=>{
  const files=Array.from(e.target.files);
